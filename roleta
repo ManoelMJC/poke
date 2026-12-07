@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roleta Pokémon</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #10131d;
+      color: #f5f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 32px 16px;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at top, #252b48, #10131d 65%);
+    }
+
+    main {
+      width: min(100%, 620px);
+      padding: clamp(22px, 5vw, 40px);
+      border: 1px solid #353b58;
+      border-radius: 24px;
+      background: #191d2bd9;
+      box-shadow: 0 24px 80px #0006;
+    }
+
+    h1 { margin: 0; font-size: clamp(2rem, 7vw, 3rem); }
+    .intro, .hint { color: #b7bdd2; }
+    .intro { margin: 8px 0 28px; }
+    label { display: block; margin-bottom: 8px; font-weight: 650; }
+
+    select, button {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border: 1px solid #444b6b;
+      border-radius: 12px;
+      font: inherit;
+    }
+
+    select {
+      margin-bottom: 14px;
+      color: #fff;
+      background: #22273a;
+    }
+
+    button {
+      border: 0;
+      color: #171521;
+      background: #f5c84c;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 140ms ease, filter 140ms ease;
+    }
+
+    button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    button:disabled { cursor: wait; opacity: .6; }
+    .secondary { margin-top: 10px; color: #f5f6fa; background: #454d70; }
+    .team-button { margin-top: 10px; color: #fff; background: #7c4dff; }
+
+    .result {
+      min-height: 172px;
+      margin: 22px 0 16px;
+      padding: 18px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border: 1px solid #353b58;
+      border-radius: 16px;
+      background: #121622;
+    }
+
+    .result img { width: 112px; height: 112px; object-fit: contain; image-rendering: pixelated; }
+    .result-name { margin: 4px 0 0; font-size: 1.5rem; font-weight: 800; }
+    .result-type { margin: 4px 0 0; color: #f5c84c; }
+    .status { min-height: 24px; margin: 12px 0; color: #b7bdd2; }
+    .status.error { color: #ff9393; }
+    .list-heading { margin: 24px 0 10px; font-size: 1.05rem; }
+
+    .pokemon-list {
+      max-height: 190px;
+      margin: 0;
+      padding: 12px 12px 12px 34px;
+      overflow: auto;
+      columns: 2;
+      border-radius: 12px;
+      color: #d7daea;
+      background: #121622;
+    }
+
+    .pokemon-list li { padding: 3px 4px; break-inside: avoid; }
+    .team-list {
+      width: 100%;
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .team-member {
+      min-width: 0;
+      padding: 10px 6px;
+      text-align: center;
+      border: 1px solid #353b58;
+      border-radius: 12px;
+      background: #1b2031;
+    }
+    .team-member img { width: 88px; height: 88px; object-fit: contain; image-rendering: pixelated; }
+    .team-member strong { display: block; margin-top: 4px; font-size: .9rem; }
+    .hint { margin: 12px 0 0; font-size: .85rem; }
+
+    @media (max-width: 460px) {
+      .pokemon-list { columns: 1; }
+      .team-list { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Roleta Pokémon</h1>
+    <p class="intro">Escolha todos os tipos ou uma tipagem específica. Depois, descubra qual Pokémon de uma linha evolutiva com 3 estágios vai cair!</p>
+
+    <label for="type-select">Tipagem</label>
+    <select id="type-select">
+      <option value="all">Todos os Pokémon</option>
+      <option value="normal">Normal</option>
+      <option value="fire">Fogo</option>
+      <option value="water">Água</option>
+      <option value="electric">Elétrico</option>
+      <option value="grass">Planta</option>
+      <option value="ice">Gelo</option>
+      <option value="fighting">Lutador</option>
+      <option value="poison">Venenoso</option>
+      <option value="ground">Terra</option>
+      <option value="flying">Voador</option>
+      <option value="psychic">Psíquico</option>
+      <option value="bug">Inseto</option>
+      <option value="rock">Pedra</option>
+      <option value="ghost">Fantasma</option>
+      <option value="dragon">Dragão</option>
+      <option value="dark">Sombrio</option>
+      <option value="steel">Aço</option>
+      <option value="fairy">Fada</option>
+    </select>
+
+    <button id="type-button" type="button">Sortear tipagem</button>
+    <button id="pokemon-button" class="secondary" type="button">Sortear Pokémon</button>
+    <button id="team-button" class="team-button" type="button" disabled>Sortear time de 6 Pokémon</button>
+
+    <section id="result" class="result" aria-live="polite">
+      <p>Escolha uma tipagem para começar.</p>
+    </section>
+    <p id="status" class="status" role="status"></p>
+
+    <h2 class="list-heading">Pokémon com 3 estágios</h2>
+    <ul id="pokemon-list" class="pokemon-list" aria-live="polite"></ul>
+    <p class="hint">São considerados os três estágios completos da linha evolutiva. Os dados vêm da PokéAPI; é necessário estar conectado à internet.</p>
+  </main>
+
+  <script>
+    const typeNames = {
+      normal: "Normal", fire: "Fogo", water: "Água", electric: "Elétrico",
+      grass: "Planta", ice: "Gelo", fighting: "Lutador", poison: "Venenoso",
+      ground: "Terra", flying: "Voador", psychic: "Psíquico", bug: "Inseto",
+      rock: "Pedra", ghost: "Fantasma", dragon: "Dragão", dark: "Sombrio",
+      steel: "Aço", fairy: "Fada"
+    };
+
+    const typeSelect = document.querySelector("#type-select");
+    const typeButton = document.querySelector("#type-button");
+    const pokemonButton = document.querySelector("#pokemon-button");
+    const teamButton = document.querySelector("#team-button");
+    const result = document.querySelector("#result");
+    const status = document.querySelector("#status");
+    const pokemonList = document.querySelector("#pokemon-list");
+    const pokemonByType = new Map();
+    const speciesById = new Map();
+    const evolutionChains = new Map();
+    let speciesCountPromise;
+    let activeType = "";
+    let requestNumber = 0;
+
+    async function loadPokemonForType(type) {
+      let pokemon = pokemonByType.get(type);
+      if (!pokemon) {
+        const [data, speciesCount] = await Promise.all([
+          fetchJson(`https://pokeapi.co/api/v2/type/${type}`),
+          getSpeciesCount()
+        ]);
+        const candidates = data.pokemon
+          .map(entry => entry.pokemon)
+          .map(entry => ({ ...entry, id: Number(entry.url.match(/\/pokemon\/(\d+)\/?$/)?.[1]) }))
+          .filter(entry => Number.isInteger(entry.id) && entry.id <= speciesCount);
+        const species = await Promise.all([...new Set(candidates.map(entry => entry.id))].map(id =>
+          getCachedResource(speciesById, id, `https://pokeapi.co/api/v2/pokemon-species/${id}`)
+        ));
+        const chainUrls = [...new Set(species.map(entry => entry.evolution_chain.url))];
+        const chains = await Promise.all(chainUrls.map(url => getCachedResource(evolutionChains, url, url)));
+        const eligibleSpecies = new Set(chains.flatMap(entry =>
+          [...getThreeStageSpecies(entry.chain)]
+        ));
+        pokemon = candidates.filter(entry => eligibleSpecies.has(entry.name));
+        pokemonByType.set(type, pokemon);
+      }
+      return pokemon;
+    }
+
+    function formatName(name) {
+      return name.split("-").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+    }
+
+    function showResult(message) {
+      result.replaceChildren();
+      const text = document.createElement("p");
+      text.textContent = message;
+      result.append(text);
+    }
+
+    function updatePokemonList(pokemon) {
+      pokemonList.replaceChildren();
+      for (const entry of pokemon) {
+        const item = document.createElement("li");
+        item.textContent = formatName(entry.name);
+        pokemonList.append(item);
+      }
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`A PokéAPI respondeu com HTTP ${response.status}.`);
+      return response.json();
+    }
+
+    function getCachedResource(cache, key, url) {
+      if (!cache.has(key)) {
+        const request = fetchJson(url).catch(error => {
+          cache.delete(key);
+          throw error;
+        });
+        cache.set(key, request);
+      }
+      return cache.get(key);
+    }
+
+    function getSpeciesCount() {
+      if (!speciesCountPromise) {
+        speciesCountPromise = fetchJson("https://pokeapi.co/api/v2/pokemon-species?limit=1")
+          .then(data => data.count)
+          .catch(error => {
+            speciesCountPromise = undefined;
+            throw error;
+          });
+      }
+      return speciesCountPromise;
+    }
+
+    function getThreeStageSpecies(chain) {
+      const eligibleSpecies = new Set();
+
+      function visit(node, path) {
+        const currentPath = [...path, node.species.name];
+        if (node.evolves_to.length === 0) {
+          if (currentPath.length === 3) {
+            currentPath.forEach(name => eligibleSpecies.add(name));
+          }
+          return;
+        }
+        node.evolves_to.forEach(next => visit(next, currentPath));
+      }
+
+      visit(chain, []);
+      return eligibleSpecies;
+    }
+
+    async function loadType(type) {
+      const thisRequest = ++requestNumber;
+      activeType = type;
+      status.classList.remove("error");
+      status.textContent = "Carregando Pokémon e verificando suas evoluções...";
+      pokemonButton.disabled = true;
+      teamButton.disabled = true;
+      pokemonList.replaceChildren();
+
+      try {
+        let pokemon;
+        if (type === "all") {
+          const lists = await Promise.all(Object.keys(typeNames).map(loadPokemonForType));
+          const unique = new Map();
+          lists.flat().forEach(entry => unique.set(entry.name, entry));
+          pokemon = [...unique.values()];
+          pokemonByType.set(type, pokemon);
+        } else {
+          pokemon = await loadPokemonForType(type);
+        }
+
+        if (thisRequest !== requestNumber) return;
+        updatePokemonList(pokemon);
+        if (pokemon.length === 0) {
+          status.textContent = type === "all"
+            ? "Nenhum Pokémon com linha evolutiva de 3 estágios foi encontrado."
+            : `Nenhum Pokémon com uma linha evolutiva de 3 estágios encontrado do tipo ${typeNames[type]}.`;
+          showResult("Escolha outra tipagem para continuar.");
+          return;
+        }
+        status.textContent = type === "all"
+          ? `${pokemon.length} Pokémon com 3 estágios encontrados em todos os tipos.`
+          : `${pokemon.length} Pokémon com 3 estágios encontrados do tipo ${typeNames[type]}.`;
+        pokemonButton.disabled = false;
+        teamButton.disabled = false;
+        showResult(type === "all"
+          ? "Todos os tipos selecionados. Agora sorteie um Pokémon!"
+          : `Tipagem selecionada: ${typeNames[type]}. Agora sorteie um Pokémon!`);
+      } catch (error) {
+        if (thisRequest !== requestNumber) return;
+        status.classList.add("error");
+        status.textContent = `Não foi possível carregar os Pokémon. ${error.message}`;
+        showResult("Verifique sua conexão e tente novamente.");
+      }
+    }
+
+    function spinPokemon() {
+      const pokemon = pokemonByType.get(activeType);
+      if (!pokemon || pokemon.length === 0) return;
+      pokemonButton.disabled = true;
+      status.textContent = "Girando a roleta...";
+
+      window.setTimeout(() => {
+        const selected = pokemon[Math.floor(Math.random() * pokemon.length)];
+        const image = new Image();
+        const id = selected.url.match(/\/pokemon\/(\d+)\/?$/);
+        if (id) {
+          image.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id[1]}.png`;
+          image.alt = "";
+        }
+
+        result.replaceChildren();
+        if (image.src) result.append(image);
+        const name = document.createElement("p");
+        name.className = "result-name";
+        name.textContent = formatName(selected.name);
+        const type = document.createElement("p");
+        type.className = "result-type";
+        type.textContent = activeType === "all" ? "Tipo: Todos" : `Tipo: ${typeNames[activeType]}`;
+        result.append(name, type);
+        status.textContent = "Pokémon sorteado! Gire novamente quando quiser.";
+        pokemonButton.disabled = false;
+      }, 700);
+    }
+
+    function spinTeam() {
+      const pokemon = pokemonByType.get(activeType);
+      if (!pokemon || pokemon.length === 0) return;
+
+      const teamSize = Math.min(6, pokemon.length);
+      teamButton.disabled = true;
+      pokemonButton.disabled = true;
+      status.textContent = "Montando o time...";
+
+      window.setTimeout(() => {
+        const available = [...pokemon];
+        const team = [];
+
+        while (team.length < teamSize) {
+          const index = Math.floor(Math.random() * available.length);
+          team.push(available.splice(index, 1)[0]);
+        }
+
+        result.replaceChildren();
+        const teamList = document.createElement("div");
+        teamList.className = "team-list";
+
+        for (const member of team) {
+          const card = document.createElement("div");
+          card.className = "team-member";
+
+          const id = member.url.match(/\/pokemon\/(\d+)\/?$/)?.[1];
+          if (id) {
+            const image = new Image();
+            image.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+            image.alt = "";
+            card.append(image);
+          }
+
+          const name = document.createElement("strong");
+          name.textContent = formatName(member.name);
+          card.append(name);
+          teamList.append(card);
+        }
+
+        result.append(teamList);
+        status.textContent = activeType === "all"
+          ? `Time de ${teamSize} Pokémon sorteado entre todos os tipos!`
+          : teamSize === 6
+            ? `Time de 6 Pokémon do tipo ${typeNames[activeType]} sorteado!`
+            : `Time sorteado com ${teamSize} Pokémon disponíveis desta tipagem.`;
+        teamButton.disabled = false;
+        pokemonButton.disabled = false;
+      }, 700);
+    }
+
+    typeSelect.addEventListener("change", () => loadType(typeSelect.value));
+    typeButton.addEventListener("click", () => {
+      const types = Object.keys(typeNames);
+      const selectedType = types[Math.floor(Math.random() * types.length)];
+      typeSelect.value = selectedType;
+      loadType(selectedType);
+    });
+    pokemonButton.addEventListener("click", spinPokemon);
+    teamButton.addEventListener("click", spinTeam);
+
+    loadType(typeSelect.value);
+  </script>
+</body>
+</html>
